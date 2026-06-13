@@ -191,4 +191,10 @@
     where buyer_id = #{buyerId}
   </select>
 
+  <delete id="deleteCheckedCartByBuyerId" parameterType="int">
+    delete from shopping_mall_cart
+    where buyer_id = #{buyerId}
+    and check_status = 1
+  </delete>
+
 </mapper>

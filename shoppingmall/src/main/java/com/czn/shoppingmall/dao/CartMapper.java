@@ -31,4 +31,6 @@ public interface CartMapper {
     int updateByPrimaryKey(Cart record);
 
     int countByBuyerId(Integer buyerId);
+
+    int deleteCheckedCartByBuyerId(Integer buyerId);
 }

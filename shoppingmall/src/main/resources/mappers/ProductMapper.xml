@@ -214,4 +214,12 @@
     </foreach>
   </select>
 
+  <update id="reduceStock" parameterType="map">
+    update shopping_mall_product
+    set stock = stock - #{quantity},
+    update_time = now()
+    where id = #{productId}
+    and stock >= #{quantity}
+  </update>
+
 </mapper>
