@@ -139,9 +139,13 @@ public class OrderServiceImpl implements IOrderService {
     public OrderEntityVo assembleOrderEntityVo(OrderEntity orderEntity) {
         OrderEntityVo orderEntityVo = new OrderEntityVo();
 
+        // 商品详情(detail)未做下单快照，只能从实时商品表取；商品被删除或下架后可能查不到。
+        // 此时不能抛空指针，历史订单仍要可看，名称/主图/价格等已快照字段直接从 orderEntity 兜底。
         Product product = productMapper.selectByPrimaryKey(orderEntity.getProductId());
+        if (product != null) {
+            orderEntityVo.setDetail(product.getDetail());
+        }
 
-        orderEntityVo.setDetail(product.getDetail());
         orderEntityVo.setOrderNo(orderEntity.getOrderNo());
         orderEntityVo.setSellerId(orderEntity.getSellerId());
         orderEntityVo.setBuyerId(orderEntity.getBuyerId());
