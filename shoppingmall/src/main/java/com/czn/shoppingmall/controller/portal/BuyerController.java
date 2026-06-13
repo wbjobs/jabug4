@@ -77,11 +77,14 @@ public class BuyerController {
         if (!response.isSuccess()) {
             return response;
         }
-        // 更新session中存储的个人信息
+        // 更新session中存储的个人信息：在currentUser上原地更新，避免丢失password/createTime/updateTime等字段
         User updateUser = (User)response.getData();
-        updateUser.setUsername(currentUser.getUsername());
-        updateUser.setRole(currentUser.getRole());
-        session.setAttribute(Const.CURRENT_USER, updateUser);
+        currentUser.setEmail(updateUser.getEmail());
+        currentUser.setPhone(updateUser.getPhone());
+        currentUser.setRealname(updateUser.getRealname());
+        currentUser.setQuestion(updateUser.getQuestion());
+        currentUser.setAnswer(updateUser.getAnswer());
+        session.setAttribute(Const.CURRENT_USER, currentUser);
         return response;
     }
 

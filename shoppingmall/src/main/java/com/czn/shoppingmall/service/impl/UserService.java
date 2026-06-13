@@ -74,8 +74,9 @@ public class UserService implements IUserService {
     }
 
     public ServerResponse update(User user) {
-        ServerResponse validResponse = this.checkValid(user.getEmail(), Const.EMAIL);
-        if (!validResponse.isSuccess()) {
+        // 邮箱校验需排除当前用户自身，避免原邮箱被误判为"已被使用"
+        int emailCount = userMapper.checkExistByEmailExcludingId(user.getEmail(), user.getId());
+        if (emailCount > 0) {
             return ServerResponse.createByErrorMessage("更新失败,该邮箱已经被人使用");
         }
         // 注意 用户名 密码 角色 不能更改
@@ -86,7 +87,7 @@ public class UserService implements IUserService {
         updateUser.setRealname(user.getRealname());
         updateUser.setQuestion(user.getQuestion());
         updateUser.setAnswer(user.getAnswer());
-        int rowCount = userMapper.updateByPrimaryKeySelective(user);
+        int rowCount = userMapper.updateByPrimaryKeySelective(updateUser);
         if (rowCount > 0) {
             return ServerResponse.createBySuccessMessageAndData("个人信息修改成功",updateUser);
         }
