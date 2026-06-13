@@ -188,6 +188,14 @@
     where id = #{id,jdbcType=INTEGER}
   </update>
 
+  <!-- 原子回补库存: stock = stock + count, 供订单取消时按订单明细回滚使用 -->
+  <update id="increaseStockById" parameterType="map">
+    update shopping_mall_product
+    set stock = stock + #{count},
+    update_time = now()
+    where id = #{id}
+  </update>
+
   <select id="selectByNameAndCategoryIdList" resultMap="BaseResultMap" parameterType="map">
     select
     <include refid="Base_Column_List"/>

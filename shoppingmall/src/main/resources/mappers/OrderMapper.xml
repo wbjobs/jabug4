@@ -199,11 +199,18 @@
     where id = #{id,jdbcType=INTEGER}
   </update>
 
+  <!--
+    取消订单。带状态条件(status in 10未付款,20已付款)，使该更新成为一次"比较并设置"(CAS):
+    - 只有处于可取消状态的订单会被更新(影响行数=1)，重复取消/已发货(30)/已收货(40)/已关闭(50)的订单影响行数=0;
+    - 由此天然保证幂等与并发安全：并发或重复取消时只有一个请求拿到影响行数1，从而只回补一次库存。
+  -->
   <update id="cancelOrderByOrderNoAndBuyerId" parameterType="map">
     update shopping_mall_order
-    set status = #{status}
+    set status = #{status},
+    update_time = now()
     where order_no = #{orderNo}
     and buyer_id = #{buyerId}
+    and status in (10, 20)
   </update>
 
   <select id="selectByOrderNo" resultMap="BaseResultMap" parameterType="long">

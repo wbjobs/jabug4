@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn -Dtest=OrderCancelStockTest -Dsurefire.useFile=false test)",
+      "Bash(mvn -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt)",
+      "Bash(javac -version)",
+      "Bash(javac SqlLoader.java)",
+      "Bash(java -cp \".;F:/mavenLocalRepository/mysql/mysql-connector-java/5.1.6/mysql-connector-java-5.1.6.jar\" SqlLoader \"E:/claudeCoding/my-worktrees/jabug4-7/opus-bench-jabug4-7-opus-20260614-001549/sql/shoppingmall.sql\")",
+      "Bash(echo \"JAVA_HOME=$JAVA_HOME\")",
+      "Bash(mvn -version)",
+      "Bash(JC=\"D:/developSoftWare/Java/jdk1.8.0_111/bin/javac\")",
+      "Bash(JV=\"D:/developSoftWare/Java/jdk1.8.0_111/bin/java\")",
+      "Bash(DRIVER=\"F:/mavenLocalRepository/mysql/mysql-connector-java/5.1.6/mysql-connector-java-5.1.6.jar\")",
+      "Bash(SQL=\"E:/claudeCoding/my-worktrees/jabug4-7/opus-bench-jabug4-7-opus-20260614-001549/sql/shoppingmall.sql\")",
+      "Bash(\"$JC\" SqlLoader.java)",
+      "Bash(mvn test:*)"
+    ]
+  }
+}

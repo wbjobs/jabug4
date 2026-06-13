@@ -17,6 +17,7 @@ import com.google.common.collect.Maps;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -67,12 +68,31 @@ public class OrderServiceImpl implements IOrderService {
         return ServerResponse.createBySuccessMessageAndData("订单创建成功",orderVo);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public ServerResponse cancel(Long orderNo, Integer buyerId) {
-        int rowCount = orderMapper.cancelOrderByOrderNoAndBuyerId(orderNo,buyerId, Const.OrderStatusEnum.CANCELED.getCode());
-        if (rowCount > 0) {
-            return ServerResponse.createBySuccessMessage("订单取消成功");
+        Order order = orderMapper.selectByOrderNoAndBuyerId(orderNo, buyerId);
+        if (null == order) {
+            return ServerResponse.createByErrorMessage("该用户不存在此订单");
         }
-        return ServerResponse.createByErrorMessage("订单取消失败");
+        // 订单状态边界校验, 给出明确的提示信息
+        if (Const.OrderStatusEnum.CANCELED.getCode() == order.getStatus()) {
+            return ServerResponse.createByErrorMessage("订单已取消,请勿重复操作");
+        }
+        if (order.getStatus() >= Const.OrderStatusEnum.SEND.getCode()) {
+            // 已发货(30)/已收货(40)/交易关闭(50)的订单不允许取消, 货已出库不能回补库存
+            return ServerResponse.createByErrorMessage("订单已发货或已完成,无法取消");
+        }
+        // 仅未付款(10)、已付款(20)可取消。该更新带状态条件, 是并发与重复取消的最终防线:
+        // 只有恰好一个请求能把订单从可取消状态翻转为已取消(影响行数=1), 由它来回补库存。
+        int rowCount = orderMapper.cancelOrderByOrderNoAndBuyerId(orderNo, buyerId, Const.OrderStatusEnum.CANCELED.getCode());
+        if (rowCount <= 0) {
+            // 并发场景下订单状态已被其它请求改变(如已被取消或已发货), 不回补库存
+            return ServerResponse.createByErrorMessage("订单取消失败,订单状态已变更");
+        }
+        // 取消成功, 结合订单明细按每个商品的数量精确回补库存
+        List<OrderEntity> orderEntityList = orderEntityMapper.selectByOrderNo(orderNo);
+        this.recoverProductStock(orderEntityList);
+        return ServerResponse.createBySuccessMessage("订单取消成功");
     }
 
     public ServerResponse query(Long orderNo) {
@@ -104,6 +124,16 @@ public class OrderServiceImpl implements IOrderService {
             Product product = productMapper.selectByPrimaryKey(orderEntity.getProductId());
             product.setStock(product.getStock() - orderEntity.getQuantity());
             productMapper.updateByPrimaryKeySelective(product);
+        }
+    }
+
+    /**
+     * 订单取消时按订单明细逐项回补库存。使用数据库原子自增(stock = stock + quantity),
+     * 避免并发取消/下单时"读-改-写"导致的库存丢失更新。
+     */
+    private void recoverProductStock(List<OrderEntity> orderEntityList) {
+        for (OrderEntity orderEntity : orderEntityList) {
+            productMapper.increaseStockById(orderEntity.getProductId(), orderEntity.getQuantity());
         }
     }
 
