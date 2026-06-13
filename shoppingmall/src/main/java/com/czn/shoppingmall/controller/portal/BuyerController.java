@@ -71,17 +71,18 @@ public class BuyerController {
             return ServerResponse.createByNeedLogin("用户未登录,请先登陆");
         }
         user.setId(currentUser.getId());
-        user.setUsername(currentUser.getUsername());
-        user.setRole(currentUser.getRole());
         ServerResponse response = iUserService.update(user);
         if (!response.isSuccess()) {
             return response;
         }
-        // 更新session中存储的个人信息
-        User updateUser = (User)response.getData();
-        updateUser.setUsername(currentUser.getUsername());
-        updateUser.setRole(currentUser.getRole());
-        session.setAttribute(Const.CURRENT_USER, updateUser);
+        // 只把允许修改的字段同步回session，用户名、角色、密码等保持不变，避免session被脏数据覆盖
+        User updateUser = (User) response.getData();
+        currentUser.setEmail(updateUser.getEmail());
+        currentUser.setPhone(updateUser.getPhone());
+        currentUser.setRealname(updateUser.getRealname());
+        currentUser.setQuestion(updateUser.getQuestion());
+        currentUser.setAnswer(updateUser.getAnswer());
+        session.setAttribute(Const.CURRENT_USER, currentUser);
         return response;
     }
 

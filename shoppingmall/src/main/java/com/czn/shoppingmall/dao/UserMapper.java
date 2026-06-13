@@ -20,6 +20,8 @@ public interface UserMapper {
 
     int checkExistByEmail(String email);
 
+    int checkExistByEmailExcludeUserId(@Param("email") String email, @Param("userId") Integer userId);
+
     User selectLogin(@Param("username") String username,@Param("password") String password);
 
     String selectQuestionByUsername(String username);
