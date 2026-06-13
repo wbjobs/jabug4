@@ -22,6 +22,8 @@ public interface OrderMapper {
 
     Order selectByOrderNoAndBuyerId(@Param("orderNo") Long order, @Param("buyerId") Integer buyerId);
 
+    Order selectByOrderNoAndBuyerIdForUpdate(@Param("orderNo") Long order, @Param("buyerId") Integer buyerId);
+
     Order selectByOrderNo(Long orderNo);
 
     List<Order> selectByBuyerId(Integer buyerId);

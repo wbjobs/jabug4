@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "Bash(python /dev/stdin:*)",
+      "Bash(python:*)",
+      "Bash(node:*)",
+      "Bash(mvn compile:*)"
+    ]
+  }
+}

@@ -201,9 +201,11 @@
 
   <update id="cancelOrderByOrderNoAndBuyerId" parameterType="map">
     update shopping_mall_order
-    set status = #{status}
+    set status = #{status},
+        close_time = now()
     where order_no = #{orderNo}
     and buyer_id = #{buyerId}
+    and status = 10
   </update>
 
   <select id="selectByOrderNo" resultMap="BaseResultMap" parameterType="long">
@@ -219,6 +221,15 @@
     from shopping_mall_order
     where order_no = #{orderNo}
     and buyer_id = #{buyerId}
+  </select>
+
+  <select id="selectByOrderNoAndBuyerIdForUpdate" resultMap="BaseResultMap" parameterType="map">
+    select
+    <include refid="Base_Column_List"/>
+    from shopping_mall_order
+    where order_no = #{orderNo}
+    and buyer_id = #{buyerId}
+    for update
   </select>
 
 

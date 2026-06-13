@@ -17,6 +17,7 @@ import com.google.common.collect.Maps;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -67,8 +68,42 @@ public class OrderServiceImpl implements IOrderService {
         return ServerResponse.createBySuccessMessageAndData("订单创建成功",orderVo);
     }
 
+    @Transactional
     public ServerResponse cancel(Long orderNo, Integer buyerId) {
-        int rowCount = orderMapper.cancelOrderByOrderNoAndBuyerId(orderNo,buyerId, Const.OrderStatusEnum.CANCELED.getCode());
+        // 1. 行锁：FOR UPDATE 防止并发双重取消
+        Order order = orderMapper.selectByOrderNoAndBuyerIdForUpdate(orderNo, buyerId);
+        if (order == null) {
+            return ServerResponse.createByErrorMessage("订单不存在或您没有权限操作此订单");
+        }
+
+        // 2. 幂等：已取消的订单直接返回
+        if (order.getStatus() == Const.OrderStatusEnum.CANCELED.getCode()) {
+            return ServerResponse.createBySuccessMessage("订单已取消，无需重复操作");
+        }
+
+        // 3. 状态边界：只允许取消未付款订单，已付款/已发货/已收货/已关闭的不能取消
+        if (order.getStatus() != Const.OrderStatusEnum.NO_PAY.getCode()) {
+            return ServerResponse.createByErrorMessage(
+                "当前订单状态为：" + Const.OrderStatusEnum.codeOf(order.getStatus()).getValue()
+                + "，无法取消"
+            );
+        }
+
+        // 4. 回补库存：遍历订单明细，逐个商品加回库存
+        List<OrderEntity> orderEntityList = orderEntityMapper.selectByOrderNo(orderNo);
+        if (CollectionUtils.isNotEmpty(orderEntityList)) {
+            for (OrderEntity orderEntity : orderEntityList) {
+                productMapper.increaseStockByProductId(
+                    orderEntity.getProductId(),
+                    orderEntity.getQuantity()
+                );
+            }
+        }
+
+        // 5. 更新订单状态为已取消
+        int rowCount = orderMapper.cancelOrderByOrderNoAndBuyerId(
+            orderNo, buyerId, Const.OrderStatusEnum.CANCELED.getCode()
+        );
         if (rowCount > 0) {
             return ServerResponse.createBySuccessMessage("订单取消成功");
         }

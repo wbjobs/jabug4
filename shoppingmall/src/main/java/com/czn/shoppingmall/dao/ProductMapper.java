@@ -22,4 +22,6 @@ public interface ProductMapper {
 
     List<Product> selectByStoreIdList(@Param("storeIdList") List<Integer> storeIdList);
 
+    int increaseStockByProductId(@Param("productId") Integer productId, @Param("quantity") Integer quantity);
+
 }
