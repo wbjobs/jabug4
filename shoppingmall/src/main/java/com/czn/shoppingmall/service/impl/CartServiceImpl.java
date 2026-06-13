@@ -95,7 +95,9 @@ public class CartServiceImpl implements ICartService {
         int count = 0;
         List<Cart> cartList = cartMapper.selectByBuyerId(buyerId);
         for (Cart cart : cartList) {
-            count += cart.getQuantity();
+            Product product = productMapper.selectByPrimaryKey(cart.getProductId());
+            // 角标数量与列表展示口径一致：只统计实际可下单的数量
+            count += this.getEffectiveQuantity(cart, product);
         }
         return ServerResponse.createBySuccessData(count);
     }
@@ -107,14 +109,24 @@ public class CartServiceImpl implements ICartService {
         Integer allChecked = Const.CartCheck.CART_CHECK;
         List<CartProductVo> cartProductVoList = Lists.newArrayList();
         for (Cart cart : cartList) {
-            CartProductVo cartProductVo = this.assembleCartProductVo(cart);
-            if (null == cartProductVo) {
+            Product product = productMapper.selectByPrimaryKey(cart.getProductId());
+            // 商品被删除或已下架：从列表中剔除，并取消其勾选状态，
+            // 保证 count、总价、下单都不会再把它算进去
+            if (null == product || product.getStatus() != Const.ProductStatus.ON_SALE) {
+                this.forceUncheck(cart, buyerId);
                 continue;
             }
-            if (cartProductVo.getCheckStatus() != Const.CartCheck.CART_CHECK) {
-                allChecked = Const.CartCheck.CART_UNCHECK;
-            } else {
+            // 实际可下单数量 = min(用户期望数量, 现有库存)，不改写数据库里用户的期望数量
+            int effectiveQuantity = this.getEffectiveQuantity(cart, product);
+            // 库存为 0 时没有可下单数量，取消勾选，避免页面看着能结算、下单却失败
+            if (effectiveQuantity <= 0) {
+                this.forceUncheck(cart, buyerId);
+            }
+            CartProductVo cartProductVo = this.assembleCartProductVo(cart, product, effectiveQuantity);
+            if (Const.CartCheck.CART_CHECK.equals(cartProductVo.getCheckStatus())) {
                 cartTotalPrice = BigDecimalUtil.add(cartTotalPrice.doubleValue(), cartProductVo.getTotalPrice().doubleValue());
+            } else {
+                allChecked = Const.CartCheck.CART_UNCHECK;
             }
             cartProductVoList.add(cartProductVo);
         }
@@ -125,11 +137,30 @@ public class CartServiceImpl implements ICartService {
         return cartListVo;
     }
 
-    public CartProductVo assembleCartProductVo(Cart cart) {
-        Product product = productMapper.selectByPrimaryKey(cart.getProductId());
+    /**
+     * 计算购物车某条记录实际可下单的数量。
+     * 商品不存在或已下架返回 0，否则返回 min(用户期望数量, 现有库存)。
+     * 列表展示、角标 count、下单校验统一使用该口径，避免链路不一致。
+     */
+    private int getEffectiveQuantity(Cart cart, Product product) {
         if (null == product || product.getStatus() != Const.ProductStatus.ON_SALE) {
-            return null;
+            return 0;
         }
+        return Math.min(cart.getQuantity(), product.getStock());
+    }
+
+    /**
+     * 当购物车记录仍为勾选状态时，将其取消勾选并同步到数据库。
+     * 用于商品下架或库存不足导致无法下单的场景，使勾选状态与展示、下单保持一致。
+     */
+    private void forceUncheck(Cart cart, Integer buyerId) {
+        if (Const.CartCheck.CART_CHECK.equals(cart.getCheckStatus())) {
+            cartMapper.setCheckStatus(cart.getId(), buyerId, Const.CartCheck.CART_UNCHECK);
+            cart.setCheckStatus(Const.CartCheck.CART_UNCHECK);
+        }
+    }
+
+    private CartProductVo assembleCartProductVo(Cart cart, Product product, int effectiveQuantity) {
         CartProductVo cartProductVo = new CartProductVo();
         cartProductVo.setId(cart.getId());
         cartProductVo.setBuyerId(cart.getBuyerId());
@@ -138,16 +169,14 @@ public class CartServiceImpl implements ICartService {
         cartProductVo.setSubtitle(product.getSubtitle());
         cartProductVo.setMainImageUrl(product.getMainImageUrl());
         cartProductVo.setPrice(product.getPrice());
-        Integer quantity = 0;
-        if (product.getStock() >= cart.getQuantity()) {
-            quantity = cart.getQuantity();
-            cartProductVo.setQuantityLimit(Const.CartLimit.LIMIT_SUCCESS);
-        } else {
-            quantity = product.getStock();
+        cartProductVo.setQuantity(effectiveQuantity);
+        // 期望数量超过库存（被压到库存）时标记限购失败，前端据此提示库存不足
+        if (effectiveQuantity < cart.getQuantity()) {
             cartProductVo.setQuantityLimit(Const.CartLimit.LIMIT_FAIL);
+        } else {
+            cartProductVo.setQuantityLimit(Const.CartLimit.LIMIT_SUCCESS);
         }
-        cartProductVo.setQuantity(quantity);
-        cartProductVo.setTotalPrice(BigDecimalUtil.mul(product.getPrice().doubleValue(), quantity));
+        cartProductVo.setTotalPrice(BigDecimalUtil.mul(product.getPrice().doubleValue(), effectiveQuantity));
         cartProductVo.setCheckStatus(cart.getCheckStatus());
         return cartProductVo;
     }

@@ -188,11 +188,14 @@ public class OrderServiceImpl implements IOrderService {
         List<OrderEntity> orderEntityList = Lists.newArrayList();
         for (Cart cart : cartList) {
             Product product = productMapper.selectByPrimaryKey(cart.getProductId());
-            if (product.getStatus() != Const.ProductStatus.ON_SALE) {
-                return ServerResponse.createByErrorMessage("商品：" + product.getName() + "已下架");
+            // 商品被删除或已下架：跳过，不计入订单（与购物车展示、count 口径一致）
+            if (null == product || product.getStatus() != Const.ProductStatus.ON_SALE) {
+                continue;
             }
-            if (product.getStock() < cart.getQuantity()) {
-                return ServerResponse.createByErrorMessage("商品" + product.getName() +"库存不足,只剩下：" + product.getStock());
+            // 库存不足时按现有库存下单：实际下单数量 = min(期望数量, 现有库存)
+            int orderQuantity = Math.min(cart.getQuantity(), product.getStock());
+            if (orderQuantity <= 0) {
+                continue;
             }
 
             OrderEntity orderEntity = new OrderEntity();
@@ -205,11 +208,14 @@ public class OrderServiceImpl implements IOrderService {
             orderEntity.setProductName(product.getName());
             orderEntity.setProductImageUrl(product.getMainImageUrl());
             orderEntity.setPrice(product.getPrice());
-            orderEntity.setQuantity(cart.getQuantity());
-            orderEntity.setTotalPrice(BigDecimalUtil.mul(product.getPrice().doubleValue(), cart.getQuantity()));
+            orderEntity.setQuantity(orderQuantity);
+            orderEntity.setTotalPrice(BigDecimalUtil.mul(product.getPrice().doubleValue(), orderQuantity));
             orderEntity.setCreateTime(new Date());
 
             orderEntityList.add(orderEntity);
+        }
+        if (CollectionUtils.isEmpty(orderEntityList)) {
+            return ServerResponse.createByErrorMessage("选中的商品均已下架或库存不足,无法下单");
         }
         return ServerResponse.createBySuccessData(orderEntityList);
     }
