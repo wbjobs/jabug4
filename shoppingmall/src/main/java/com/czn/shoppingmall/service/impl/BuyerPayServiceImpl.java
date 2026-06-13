@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import javax.servlet.http.HttpServletRequest;
@@ -41,6 +42,8 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service("iBuyerPayService")
 public class BuyerPayServiceImpl implements IBuyerPayService {
@@ -175,31 +178,56 @@ public class BuyerPayServiceImpl implements IBuyerPayService {
         }
     }
 
+    @Transactional
     public ServerResponse alipayCallback(Map<String,String> params){
         Long orderNo = Long.parseLong(params.get("out_trade_no"));
         String tradeNo = params.get("trade_no");
         String tradeStatus = params.get("trade_status");
-        Order order = orderMapper.selectByOrderNo(orderNo);
+
+        // 悲观锁锁定订单行，防止并发重复回调同时通过状态检查
+        Order order = orderMapper.selectByOrderNoForUpdate(orderNo);
         if(null == order){
             return ServerResponse.createByErrorMessage("非本商城订单,请忽略");
         }
-        if(order.getStatus() >= Const.OrderStatusEnum.PAID.getCode()){
+
+        // 幂等：该 tradeNo 已经落库则直接返回成功，不再重复写入
+        TradeInfo existTrade = tradeInfoMapper.selectByOrderNoAndTradeNumber(orderNo, tradeNo);
+        if(existTrade != null){
+            logger.info("支付宝重复回调，tradeNo={} 已存在，直接返回成功", tradeNo);
             return ServerResponse.createBySuccessMessage("支付宝重复调用");
         }
-        if(Const.AlipayCallBack.TRADE_STATUS_TRADE_SUCCESS.equals(tradeStatus)){
-            order.setPayTime(DateTimeUtil.strToDate(params.get("gmt_payment")));
-            order.setStatus(Const.OrderStatusEnum.PAID.getCode());
-            orderMapper.updateByPrimaryKey(order);
+
+        // 订单已处于终态（已付款或更高），不再更新状态，但仍补录流水（上面已判重）
+        if(order.getStatus() >= Const.OrderStatusEnum.PAID.getCode()){
+            logger.info("订单 {} 状态已为 {}，跳过状态更新，补录流水", orderNo, order.getStatus());
         }
-        OrderEntity orderEntity = orderEntityMapper.selectOneByOrderNo(orderNo);
-        TradeInfo tradeInfo = new TradeInfo();
-        tradeInfo.setOrderNo(orderNo);
-        tradeInfo.setBuyerId(order.getBuyerId());
-        tradeInfo.setSellerId(orderEntity.getSellerId());
-        tradeInfo.setTradePlatform(Const.PayPlatformEnum.ALIPAY.getCode());
-        tradeInfo.setTradeNumber(tradeNo);
-        tradeInfo.setTradeStatus(tradeStatus);
-        tradeInfoMapper.insert(tradeInfo);
+
+        if(Const.AlipayCallBack.TRADE_STATUS_TRADE_SUCCESS.equals(tradeStatus)){
+            // 仅当订单尚未付款时才更新状态
+            if(order.getStatus() < Const.OrderStatusEnum.PAID.getCode()){
+                order.setPayTime(DateTimeUtil.strToDate(params.get("gmt_payment")));
+                order.setStatus(Const.OrderStatusEnum.PAID.getCode());
+                orderMapper.updateByPrimaryKey(order);
+            }
+        }
+
+        // 多卖家场景：取全部 OrderEntity，按 sellerId 去重，每个卖家各写一条流水
+        List<OrderEntity> orderEntityList = orderEntityMapper.selectByOrderNo(orderNo);
+        Set<Integer> sellerIds = orderEntityList.stream()
+                .map(OrderEntity::getSellerId)
+                .collect(Collectors.toSet());
+
+        for(Integer sellerId : sellerIds){
+            TradeInfo tradeInfo = new TradeInfo();
+            tradeInfo.setOrderNo(orderNo);
+            tradeInfo.setBuyerId(order.getBuyerId());
+            tradeInfo.setSellerId(sellerId);
+            tradeInfo.setTradePlatform(Const.PayPlatformEnum.ALIPAY.getCode());
+            tradeInfo.setTradeNumber(tradeNo);
+            tradeInfo.setTradeStatus(tradeStatus);
+            tradeInfoMapper.insert(tradeInfo);
+        }
+
         return ServerResponse.createBySuccess();
     }
 

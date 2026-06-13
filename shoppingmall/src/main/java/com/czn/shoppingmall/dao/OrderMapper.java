@@ -24,6 +24,8 @@ public interface OrderMapper {
 
     Order selectByOrderNo(Long orderNo);
 
+    Order selectByOrderNoForUpdate(Long orderNo);
+
     List<Order> selectByBuyerId(Integer buyerId);
 
 }

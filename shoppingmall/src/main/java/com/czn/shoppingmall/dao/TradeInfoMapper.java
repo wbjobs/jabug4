@@ -1,6 +1,7 @@
 package com.czn.shoppingmall.dao;
 
 import com.czn.shoppingmall.domain.TradeInfo;
+import org.apache.ibatis.annotations.Param;
 
 public interface TradeInfoMapper {
     int deleteByPrimaryKey(Integer id);
@@ -14,4 +15,6 @@ public interface TradeInfoMapper {
     int updateByPrimaryKeySelective(TradeInfo record);
 
     int updateByPrimaryKey(TradeInfo record);
+
+    TradeInfo selectByOrderNoAndTradeNumber(@Param("orderNo") Long orderNo, @Param("tradeNumber") String tradeNumber);
 }

@@ -255,7 +255,8 @@ CREATE TABLE `shopping_mall_trade_info`  (
   `trade_status` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT NULL COMMENT '交易状态 success failed',
   `create_time` datetime(0) NULL DEFAULT NULL COMMENT '创建时间',
   `update_time` datetime(0) NULL DEFAULT NULL COMMENT '修改时间',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_order_trade_seller` (`order_no`, `trade_number`, `seller_id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 2 CHARACTER SET = utf8 COLLATE = utf8_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
@@ -294,3 +295,9 @@ INSERT INTO `shopping_mall_user` VALUES (6, 'seller-czn', 'A1A%CE1E@91!021B@@!H0
 INSERT INTO `shopping_mall_user` VALUES (7, 'admin-czn', 'A1A%CE1E@91!021B@@!H020&A5AC!H18', '管理员头子', 'admin12345@163.com', '1775178432', '最喜欢的水果', '橘子', 2, '2019-01-20 02:08:22', '2019-01-20 02:08:22');
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------
+-- Migration: 支付回调幂等 - 为 trade_info 添加唯一索引
+-- 已有数据需先清理重复记录后再执行
+-- ----------------------------
+-- ALTER TABLE `shopping_mall_trade_info` ADD UNIQUE INDEX `uk_order_trade_seller` (`order_no`, `trade_number`, `seller_id`);

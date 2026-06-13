@@ -139,4 +139,13 @@
       update_time = now()
     where id = #{id,jdbcType=INTEGER}
   </update>
+
+  <select id="selectByOrderNoAndTradeNumber" resultMap="BaseResultMap" parameterType="map">
+    select
+    <include refid="Base_Column_List"/>
+    from shopping_mall_trade_info
+    where order_no = #{orderNo,jdbcType=BIGINT}
+    and trade_number = #{tradeNumber,jdbcType=VARCHAR}
+    limit 1
+  </select>
 </mapper>

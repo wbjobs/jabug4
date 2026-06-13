@@ -213,6 +213,14 @@
     where order_no = #{orderNo}
   </select>
 
+  <select id="selectByOrderNoForUpdate" resultMap="BaseResultMap" parameterType="long">
+    select
+    <include refid="Base_Column_List"/>
+    from shopping_mall_order
+    where order_no = #{orderNo}
+    for update
+  </select>
+
   <select id="selectByOrderNoAndBuyerId" resultMap="BaseResultMap" parameterType="map">
     select
     <include refid="Base_Column_List"/>
