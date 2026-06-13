@@ -214,4 +214,13 @@
     </foreach>
   </select>
 
+  <!-- 原子扣减库存，返回受影响行数；0 表示库存不足 -->
+  <update id="reduceStock" parameterType="map">
+    update shopping_mall_product
+    set stock = stock - #{quantity},
+        update_time = now()
+    where id = #{id,jdbcType=INTEGER}
+    and stock >= #{quantity}
+  </update>
+
 </mapper>

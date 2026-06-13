@@ -15,6 +15,8 @@ import com.github.pagehelper.PageInfo;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import org.apache.commons.collections.CollectionUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +28,8 @@ import java.util.Random;
 
 @Service("iOrderService")
 public class OrderServiceImpl implements IOrderService {
+
+    private static final Logger logger = LoggerFactory.getLogger(OrderServiceImpl.class);
 
     @Autowired
     private AddressMapper addressMapper;
@@ -101,9 +105,10 @@ public class OrderServiceImpl implements IOrderService {
 
     public void reduceProductStock(List<OrderEntity> orderEntityList) {
         for (OrderEntity orderEntity : orderEntityList) {
-            Product product = productMapper.selectByPrimaryKey(orderEntity.getProductId());
-            product.setStock(product.getStock() - orderEntity.getQuantity());
-            productMapper.updateByPrimaryKeySelective(product);
+            int affected = productMapper.reduceStock(orderEntity.getProductId(), orderEntity.getQuantity());
+            if (affected == 0) {
+                logger.warn("扣减库存失败, productId={}, quantity={}", orderEntity.getProductId(), orderEntity.getQuantity());
+            }
         }
     }
 
@@ -188,8 +193,11 @@ public class OrderServiceImpl implements IOrderService {
         List<OrderEntity> orderEntityList = Lists.newArrayList();
         for (Cart cart : cartList) {
             Product product = productMapper.selectByPrimaryKey(cart.getProductId());
+            if (null == product) {
+                return ServerResponse.createByErrorMessage("商品(id=" + cart.getProductId() + ")不存在，请从购物车中移除");
+            }
             if (product.getStatus() != Const.ProductStatus.ON_SALE) {
-                return ServerResponse.createByErrorMessage("商品：" + product.getName() + "已下架");
+                return ServerResponse.createByErrorMessage("商品：" + product.getName() + "已下架，请从购物车中移除");
             }
             if (product.getStock() < cart.getQuantity()) {
                 return ServerResponse.createByErrorMessage("商品" + product.getName() +"库存不足,只剩下：" + product.getStock());

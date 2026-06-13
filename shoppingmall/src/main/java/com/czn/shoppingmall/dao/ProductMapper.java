@@ -22,4 +22,10 @@ public interface ProductMapper {
 
     List<Product> selectByStoreIdList(@Param("storeIdList") List<Integer> storeIdList);
 
+    /**
+     * 原子扣减库存：UPDATE SET stock = stock - #{quantity} WHERE id = #{id} AND stock >= #{quantity}
+     * 返回受影响行数，0 表示库存不足。
+     */
+    int reduceStock(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
 }
