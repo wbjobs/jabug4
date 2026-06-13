@@ -214,4 +214,15 @@
     </foreach>
   </select>
 
+  <select id="selectOnSaleByStoreIdList" resultMap="BaseResultMap" parameterType="map">
+    select
+    <include refid="Base_Column_List"/>
+    from shopping_mall_product
+    where status = 1
+    and store_id in
+    <foreach item="item" index="index" collection="storeIdList" open="(" close=")" separator=",">
+       #{item}
+    </foreach>
+  </select>
+
 </mapper>

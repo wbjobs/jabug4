@@ -208,7 +208,7 @@ public class ProductServiceImpl implements IProductService {
             String[] orderArray = orderBy.split("_");
             PageHelper.orderBy(orderArray[0] + " " + orderArray[1]);
         }
-        List<Product> productList = productMapper.selectByStoreIdList(storeIdList);
+        List<Product> productList = productMapper.selectOnSaleByStoreIdList(storeIdList);
         for (Product product : productList) {
             ProductVo productVo = this.assembleProductVo(product);
             productVoList.add(productVo);

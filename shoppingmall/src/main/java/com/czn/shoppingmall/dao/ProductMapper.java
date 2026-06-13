@@ -22,4 +22,6 @@ public interface ProductMapper {
 
     List<Product> selectByStoreIdList(@Param("storeIdList") List<Integer> storeIdList);
 
+    List<Product> selectOnSaleByStoreIdList(@Param("storeIdList") List<Integer> storeIdList);
+
 }
