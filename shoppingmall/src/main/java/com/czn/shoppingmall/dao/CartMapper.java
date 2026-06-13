@@ -22,6 +22,8 @@ public interface CartMapper {
 
     List<Cart> selectCheckCartByBuyerId(Integer buyerId);
 
+    int deleteCheckedByBuyerId(Integer buyerId);
+
     int setCheckStatus(@Param("cartId")Integer cartId,@Param("buyerId") Integer buyerId,@Param("checkStatus") Integer checkStatus);
 
     int setAllCheckStatus(@Param("buyerId") Integer buyerId,@Param("checkStatus") Integer checkStatus);

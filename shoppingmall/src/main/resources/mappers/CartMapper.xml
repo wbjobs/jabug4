@@ -46,6 +46,12 @@
     and buyer_id = #{buyerId}
   </select>
 
+  <delete id="deleteCheckedByBuyerId" parameterType="int">
+    delete from shopping_mall_cart
+    where check_status = 1
+    and buyer_id = #{buyerId}
+  </delete>
+
   <select id="selectByBuyerId" resultMap="BaseResultMap" parameterType="int">
     select
     <include refid="Base_Column_List"/>

@@ -17,6 +17,7 @@ import com.google.common.collect.Maps;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -40,6 +41,7 @@ public class OrderServiceImpl implements IOrderService {
     @Autowired
     private OrderEntityMapper orderEntityMapper;
 
+    @Transactional(rollbackFor = Exception.class)
     public ServerResponse createOrder(Integer addressId, Integer buyerId) {
         Address address = addressMapper.selectByIdAndUserId(addressId, buyerId);
         if (null == address) {
@@ -63,6 +65,8 @@ public class OrderServiceImpl implements IOrderService {
         orderMapper.insert(order);
         orderEntityMapper.batchInsert(orderEntityList);
         this.reduceProductStock(orderEntityList);
+        // 下单成功后清空该用户已选中(check_status=1)的购物车商品，避免刷新重复下单
+        cartMapper.deleteCheckedByBuyerId(buyerId);
         OrderVo orderVo = this.assembleOrderVo(order, orderEntityList);
         return ServerResponse.createBySuccessMessageAndData("订单创建成功",orderVo);
     }

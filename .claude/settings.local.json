@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn -o -q -DskipTests compile)",
+      "Bash(mvn -q -DskipTests compile)",
+      "Bash(mvn -q -DskipTests -f E:/claudeCoding/my-worktrees/jabug4-6/opus-bench-jabug4-6-opus-20260614-001549/shoppingmall/pom.xml compile)",
+      "Bash(mvn -o -q -DskipTests -f E:/claudeCoding/my-worktrees/jabug4-6/opus-bench-jabug4-6-opus-20260614-001549/shoppingmall/pom.xml compile)"
+    ]
+  }
+}
