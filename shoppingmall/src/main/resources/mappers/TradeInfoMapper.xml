@@ -139,4 +139,11 @@
       update_time = now()
     where id = #{id,jdbcType=INTEGER}
   </update>
+  <select id="countByOrderNoAndSellerIdAndTradeNumber" resultType="int" >
+    select count(1)
+    from shopping_mall_trade_info
+    where order_no = #{orderNo,jdbcType=BIGINT}
+      and seller_id = #{sellerId,jdbcType=INTEGER}
+      and trade_number = #{tradeNumber,jdbcType=VARCHAR}
+  </select>
 </mapper>

@@ -27,11 +27,14 @@ import com.czn.shoppingmall.util.DateTimeUtil;
 import com.czn.shoppingmall.util.PropertiesUtil;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import com.google.common.collect.Sets;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import javax.servlet.http.HttpServletRequest;
@@ -41,6 +44,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service("iBuyerPayService")
 public class BuyerPayServiceImpl implements IBuyerPayService {
@@ -175,6 +179,7 @@ public class BuyerPayServiceImpl implements IBuyerPayService {
         }
     }
 
+    @Transactional
     public ServerResponse alipayCallback(Map<String,String> params){
         Long orderNo = Long.parseLong(params.get("out_trade_no"));
         String tradeNo = params.get("trade_no");
@@ -183,6 +188,7 @@ public class BuyerPayServiceImpl implements IBuyerPayService {
         if(null == order){
             return ServerResponse.createByErrorMessage("非本商城订单,请忽略");
         }
+        // 幂等：订单已支付直接返回，避免重复回调重复处理（仅作为快速路径，并非唯一防线）
         if(order.getStatus() >= Const.OrderStatusEnum.PAID.getCode()){
             return ServerResponse.createBySuccessMessage("支付宝重复调用");
         }
@@ -191,15 +197,33 @@ public class BuyerPayServiceImpl implements IBuyerPayService {
             order.setStatus(Const.OrderStatusEnum.PAID.getCode());
             orderMapper.updateByPrimaryKey(order);
         }
-        OrderEntity orderEntity = orderEntityMapper.selectOneByOrderNo(orderNo);
-        TradeInfo tradeInfo = new TradeInfo();
-        tradeInfo.setOrderNo(orderNo);
-        tradeInfo.setBuyerId(order.getBuyerId());
-        tradeInfo.setSellerId(orderEntity.getSellerId());
-        tradeInfo.setTradePlatform(Const.PayPlatformEnum.ALIPAY.getCode());
-        tradeInfo.setTradeNumber(tradeNo);
-        tradeInfo.setTradeStatus(tradeStatus);
-        tradeInfoMapper.insert(tradeInfo);
+        // 多店铺混单：为订单内每个卖家分别记录交易流水，避免只记录第一个卖家
+        List<OrderEntity> orderEntityList = orderEntityMapper.selectByOrderNo(orderNo);
+        Set<Integer> handledSellerIds = Sets.newHashSet();
+        for(OrderEntity orderEntity : orderEntityList){
+            Integer sellerId = orderEntity.getSellerId();
+            // 同一卖家在订单内可能有多件商品，只记录一条流水
+            if(!handledSellerIds.add(sellerId)){
+                continue;
+            }
+            // 幂等：同一 orderNo + sellerId + tradeNo 已落库则跳过，防止重复回调写脏账务表
+            if(tradeInfoMapper.countByOrderNoAndSellerIdAndTradeNumber(orderNo, sellerId, tradeNo) > 0){
+                continue;
+            }
+            TradeInfo tradeInfo = new TradeInfo();
+            tradeInfo.setOrderNo(orderNo);
+            tradeInfo.setBuyerId(order.getBuyerId());
+            tradeInfo.setSellerId(sellerId);
+            tradeInfo.setTradePlatform(Const.PayPlatformEnum.ALIPAY.getCode());
+            tradeInfo.setTradeNumber(tradeNo);
+            tradeInfo.setTradeStatus(tradeStatus);
+            try {
+                tradeInfoMapper.insert(tradeInfo);
+            } catch (DuplicateKeyException e) {
+                // 并发重复回调命中唯一索引(uk_order_seller_trade)，视为已处理，幂等忽略
+                logger.info("交易流水已存在，幂等忽略 orderNo:{}, sellerId:{}, tradeNo:{}", orderNo, sellerId, tradeNo);
+            }
+        }
         return ServerResponse.createBySuccess();
     }
 
