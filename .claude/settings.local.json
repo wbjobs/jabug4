@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find E:/claudeCoding -maxdepth 3 -name fetch*)",
+      "Bash(find E:/claudeCoding -maxdepth 3 -name *jira* -o -name *JIRA* -o -name *.jira*)",
+      "Bash(mvn compile:*)"
+    ]
+  }
+}
