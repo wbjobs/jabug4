@@ -165,26 +165,36 @@ public class ProductServiceImpl implements IProductService {
 
     public ServerResponse searchByCategoryIdAndKeyWord(String keyword,Integer categoryId, Integer pageNum, Integer pageSize,String orderBy) {
         List<ProductVo> productVoList = Lists.newArrayList();
-        Category category = categoryMapper.selectByPrimaryKey(categoryId);
-        PageHelper.startPage(pageNum,pageSize);
-        if (null == category) {
-            PageInfo pageInfo = new PageInfo(productVoList);
-            ServerResponse.createBySuccessData(pageInfo);
+        List<Integer> categoryIdList = null;
+
+        // 只有在传了 categoryId 时才走分类逻辑
+        if (categoryId != null) {
+            Category category = categoryMapper.selectByPrimaryKey(categoryId);
+            if (category == null) {
+                // 非法分类 → 直接返回空列表，分页口径保持正确
+                PageInfo pageInfo = new PageInfo(productVoList);
+                return ServerResponse.createBySuccessData(pageInfo);
+            }
+            categoryIdList = (List<Integer>) iCategoryService.getAllChildCategoryIdByParentId(categoryId).getData();
+            if (CollectionUtils.isEmpty(categoryIdList)) {
+                categoryIdList = null;
+            }
         }
-        List<Integer> categoryIdList = (List<Integer>)iCategoryService.getAllChildCategoryIdByParentId(categoryId).getData();
+
+        // keyword 包装
         if (StringUtils.isNotBlank(keyword)) {
             keyword = new StringBuilder().append("%").append(keyword).append("%").toString();
+        } else {
+            keyword = null;
         }
+
+        // 分页和排序放在实际查询之前，避免中间查询偷走 PageHelper 上下文
+        PageHelper.startPage(pageNum, pageSize);
         if (StringUtils.isNotBlank(orderBy) && Const.ProductOrder.PRICE_ASC_DESC.contains(orderBy)) {
             String[] orderArray = orderBy.split("_");
             PageHelper.orderBy(orderArray[0] + " " + orderArray[1]);
         }
-        if (categoryIdList.size() == 0) {
-            categoryIdList = null;
-        }
-        if (StringUtils.isBlank(keyword)) {
-            keyword = null;
-        }
+
         List<Product> productList = productMapper.selectByNameAndCategoryIdList(keyword, categoryIdList);
         for (Product product : productList) {
             ProductVo productVo = this.assembleProductVo(product);
